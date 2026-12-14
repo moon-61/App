@@ -1,3 +1,4 @@
+import {copyDefaultRoutines} from './routines.js';
 export const DAYS = ['D','L','M','X','J','V','S'];
 export const DEFAULT_BLOCKS = [
   {id:'skin-am', title:'Skincare de la mañana', time:'07:00', type:'simple', days:[0,1,2,3,4,5,6], color:'pink'},
@@ -5,12 +6,20 @@ export const DEFAULT_BLOCKS = [
   {id:'work-am', title:'Trabajo · mañana', time:'09:00', end:'13:00', type:'work', days:[1,2,4], color:'blue'},
   {id:'lunch', title:'Almuerzo', time:'13:00', type:'simple', days:[0,1,2,3,4,5,6], color:'yellow'},
   {id:'work-pm', title:'Trabajo · tarde', time:'14:00', end:'18:00', type:'work', days:[1,2,4], color:'blue'},
-  {id:'gym', title:'Alistarme y gimnasio', time:'19:30', type:'gym', days:[0,1,2,3,4,5,6], color:'green'},
+  {id:'gym', title:'Alistarme y gimnasio', time:'19:30', type:'gym', days:[1,2,3,4,5], color:'green'},
   {id:'read', title:'Leer un capítulo', time:'22:15', type:'reading', days:[0,1,2,3,4,5,6], color:'pink'},
   {id:'videos', title:'Especialización UX/UI', time:'22:45', type:'videos', after:'read', days:[0,1,2,3,4,5,6], color:'purple'},
   {id:'skin-pm', title:'Skincare de la noche', time:'23:30', type:'simple', after:'videos', days:[0,1,2,3,4,5,6], color:'yellow'},
 ];
-export const initialData = () => ({version:1, blocks:DEFAULT_BLOCKS, exercises:[], reminders:[], days:{}});
+export const initialData = () => ({version:2, blocks:DEFAULT_BLOCKS.map(block=>({...block, days:[...block.days]})), gymRoutines:copyDefaultRoutines(), legacyExercises:[], reminders:[], days:{}});
+export function migrateData(saved) {
+ if (!saved || typeof saved !== 'object') return initialData();
+ if (saved.version === 2) return saved;
+ if (saved.version !== 1) throw new Error('Versión de datos no reconocida');
+ const blocks = saved.blocks.map(block => block.id === 'gym' && block.days.length === 7 && [0,1,2,3,4,5,6].every(day=>block.days.includes(day)) ? {...block,days:[1,2,3,4,5]} : block);
+ return {...saved, version:2, blocks, gymRoutines:copyDefaultRoutines(), legacyExercises:saved.exercises || []};
+}
+export const exercisesForWeekday = (data, weekday) => data.gymRoutines[weekday]?.exercises || [];
 export const dateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 export const atTime = (day, time) => new Date(`${day}T${time}:00`).getTime();
 export const emptyDay = () => ({entries:{}, tasks:[], exerciseSnapshot:null});
